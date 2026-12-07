@@ -1,0 +1,868 @@
+<div class="gbb"
+     data-gbb
+     data-box-name="{{ block.settings.box_name | escape }}"
+     data-pick-count="{{ block.settings.pick_count | escape }}"
+     data-pick-collection="{{ block.settings.pick_collection | escape }}"
+     data-wrapper-name="{{ block.settings.wrapper_name | escape }}"
+     data-color-button="{{ block.settings.gbb_button_color | escape }}"
+     data-color-button-text="{{ block.settings.gbb_button_text_color | escape }}"
+     data-color-hover="{{ block.settings.gbb_button_hover_color | escape }}"
+     data-color-hover-text="{{ block.settings.gbb_button_hover_text_color | escape }}"
+     data-color-accent="{{ block.settings.gbb_highlight_color | escape }}"
+     data-color-text="{{ block.settings.gbb_text_color | escape }}">
+  <div class="gbb-counter">
+    <div class="gbb-counter-title" data-el="title"></div>
+    <div class="gbb-counter-bar">
+      <span class="gbb-line"></span>
+      <span class="gbb-circle" data-el="circle">0</span>
+      <span class="gbb-line"></span>
+    </div>
+    <div class="gbb-counter-text" data-el="counter-text"></div>
+  </div>
+
+  <div class="gbb-status" data-el="status">Loading products...</div>
+  <div class="gbb-grid" data-el="grid"></div>
+
+  <div class="gbb-bottom">
+    <div class="gbb-bottom-inner">
+      <div class="gbb-bottom-info">
+        <img data-el="box-img" alt="" style="display:none" />
+        <div class="gbb-bottom-text">
+          <div class="gbb-bottom-name" data-el="box-name"></div>
+          <div class="gbb-bottom-picked" data-el="picked"></div>
+        </div>
+      </div>
+      <div class="gbb-bottom-right">
+        <div class="gbb-total" data-el="total"></div>
+        <button type="button" class="gbb-buy" data-el="buy" style="display:none"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Colours follow the store theme (Theme Settings -> Colors / Buttons / Product cards)
+     through its CSS variables. A colour picked in this block's settings overrides them. */
+  .gbb, .gbb-toast, .gbb-error {
+    --gbb-btn: var(--gbb-o-btn, var(--btn-primary-color, #000));
+    --gbb-btn-text: var(--gbb-fix-btn-text, var(--gbb-o-btn-text, var(--btn-primary-text-color, #fff)));
+    --gbb-btn-hover: var(--gbb-o-btn-hover, var(--btn-primary-hover-color, var(--btn-primary-color, #333)));
+    --gbb-btn-hover-text: var(--gbb-fix-hover-text, var(--gbb-o-btn-hover-text, var(--gbb-o-btn-text, var(--btn-primary-text-color, #fff))));
+    --gbb-btn-outline-text: var(--gbb-fix-outline-text, var(--gbb-btn));
+    --gbb-accent: var(--gbb-o-accent, var(--btn-primary-color, #4CAF50));
+    --gbb-accent-text: var(--gbb-fix-accent-text, var(--gbb-o-btn-text, var(--btn-primary-text-color, #fff)));
+    --gbb-card: var(--gbb-o-card, var(--product-card-color, #fff));
+    --gbb-text: var(--gbb-o-text, var(--body-text-color, #000));
+    --gbb-heading: var(--gbb-o-text, var(--heading-text-color, var(--body-text-color, #000)));
+    --gbb-bg: var(--background-color, #fff);
+    --gbb-border: var(--border-color, #ddd);
+    --gbb-btn-radius: var(--btn-border-radius, 5px);
+    --gbb-card-radius: var(--product-card-border-radius, 10px);
+  }
+  .gbb { width: 90%; max-width: 1600px; margin: 0 auto; box-sizing: border-box; color: var(--gbb-text); }
+  .gbb *, .gbb *::before, .gbb *::after { box-sizing: border-box; }
+
+  /* Counter (sticky under the theme header) */
+  .gbb-counter { position: sticky; top: var(--gbb-top, 0px); z-index: 99; background: var(--gbb-bg); border-bottom: 1px solid var(--gbb-border); padding: 14px 16px; text-align: center; }
+  .gbb-counter-title { font-weight: 600; font-size: 16px; margin-bottom: 10px; color: var(--gbb-heading); }
+  .gbb-counter-bar { display: flex; align-items: center; gap: 12px; width: min(420px, 70%); margin: 0 auto 8px; }
+  .gbb-line { flex: 1; height: 1px; background: var(--gbb-text); opacity: .35; }
+  .gbb-circle { width: 32px; height: 32px; border: 2px solid var(--gbb-text); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; transition: background .2s, border-color .2s; }
+  .gbb-circle.done { background: var(--gbb-accent); border-color: var(--gbb-accent); color: var(--gbb-accent-text); }
+  .gbb-counter-text { font-size: 13px; opacity: .7; font-weight: 500; }
+  .gbb-status { text-align: center; padding: 30px 0; opacity: .7; }
+
+  /* Product grid */
+  .gbb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; padding: 20px 0; }
+  .gbb-card { position: relative; border-radius: var(--gbb-card-radius); border: 1px solid var(--gbb-border); overflow: hidden; background: var(--gbb-card); display: flex; flex-direction: column; transition: border-color .2s, box-shadow .2s; }
+  .gbb-card:hover { box-shadow: rgba(0,0,0,.10) 0 6px 16px; }
+  .gbb-card.selected { border-color: var(--gbb-accent); box-shadow: 0 0 0 1px var(--gbb-accent); }
+  .gbb-card.soldout { opacity: .55; }
+  .gbb-badge { position: absolute; top: 10px; right: 10px; min-width: 28px; height: 24px; padding: 0 8px; border-radius: 12px; background: var(--gbb-accent); color: var(--gbb-accent-text); font-size: 12px; font-weight: 700; display: none; align-items: center; justify-content: center; z-index: 1; }
+  .gbb-card.selected .gbb-badge { display: flex; }
+  .gbb-img { position: relative; width: 100%; height: 0; padding-top: 100%; overflow: hidden; background: #f4f4f4; flex-shrink: 0; }
+  .gbb .gbb-img img { position: absolute; top: 0; left: 0; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; margin: 0 !important; object-fit: cover; object-position: center; display: block; }
+  .gbb-info { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+  .gbb-name { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gbb-heading); text-decoration: none; }
+  a.gbb-name:hover, a.gbb-name:focus-visible { text-decoration: underline; }
+  .gbb-variant { font-size: 13px; opacity: .6; min-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gbb-price { font-size: 14px; font-weight: 600; }
+  .gbb-price s { opacity: .55; font-weight: 400; margin-left: 6px; }
+
+  /* Add button, then a quantity stepper once the item is in the box */
+  .gbb-actions { margin-top: auto; padding-top: 10px; }
+  .gbb-add { width: 100%; height: 40px; border: 1px solid var(--gbb-btn); background: transparent; color: var(--gbb-btn-outline-text); border-radius: var(--gbb-btn-radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+  .gbb-add:hover:not(:disabled) { background: var(--gbb-btn-hover); border-color: var(--gbb-btn-hover); color: var(--gbb-btn-hover-text); }
+  .gbb-add:disabled { opacity: .4; cursor: not-allowed; }
+  .gbb-stepper { display: none; align-items: center; justify-content: space-between; height: 40px; border-radius: var(--gbb-btn-radius); background: var(--gbb-btn); color: var(--gbb-btn-text); overflow: hidden; }
+  .gbb-card.selected .gbb-add { display: none; }
+  .gbb-card.selected .gbb-stepper { display: flex; }
+  .gbb-stepper button { width: 44px; height: 100%; border: none; background: transparent; color: inherit; font-size: 20px; font-weight: 500; line-height: 1; cursor: pointer; transition: background .15s; }
+  .gbb-stepper button:hover:not(:disabled) { background: var(--gbb-btn-hover); color: var(--gbb-btn-hover-text); }
+  .gbb-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+  .gbb-stepper span { flex: 1; text-align: center; font-weight: 700; font-size: 15px; }
+  .gbb-soldout-text { display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; border: 1px dashed currentColor; border-radius: var(--gbb-btn-radius); color: #c00; font-weight: 600; font-size: 14px; opacity: .85; }
+
+  /* Box bar: sticks to the bottom of the screen while the block is in view,
+     and rests at the end of this section (not the whole site). */
+  .gbb-bottom { position: sticky; bottom: 0; z-index: 98; background: var(--gbb-bg); border: 1px solid var(--gbb-border); border-radius: var(--gbb-card-radius) var(--gbb-card-radius) 0 0; box-shadow: 0 -4px 14px rgba(0,0,0,.08); padding: 10px 16px; margin-top: 8px; }
+  .gbb-bottom-inner { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .gbb-bottom-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .gbb-bottom-info img { width: 56px; height: 56px; border-radius: 6px; object-fit: cover; flex-shrink: 0; }
+  .gbb-bottom-text { min-width: 0; }
+  .gbb-bottom-name { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gbb-heading); }
+  .gbb-bottom-picked { font-size: 12px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gbb-bottom-right { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+  .gbb-total { font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .gbb-buy { padding: 11px 24px; background: var(--gbb-btn); color: var(--gbb-btn-text); border: none; border-radius: var(--gbb-btn-radius); cursor: pointer; font-weight: 600; font-size: 14px; white-space: nowrap; animation: gbbPulse 1.6s infinite; }
+  .gbb-buy:hover:not(:disabled) { background: var(--gbb-btn-hover); color: var(--gbb-btn-hover-text); }
+  .gbb-buy:disabled { opacity: .5; animation: none; cursor: wait; }
+
+  /* Popups */
+  .gbb-toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--gbb-text); color: var(--gbb-bg); padding: 10px 16px; border-radius: 6px; font-size: 13px; z-index: 1001; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.3); transition: opacity .25s; }
+  .gbb-toast b { color: var(--gbb-accent); margin-right: 6px; }
+  .gbb-error { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+  .gbb-error-box { background: var(--gbb-bg); color: var(--gbb-text); border-radius: 8px; padding: 32px; text-align: center; max-width: 400px; width: 90%; }
+  .gbb-error-box h3 { margin: 0 0 8px; color: var(--gbb-heading); }
+  .gbb-error-box p { margin: 0 0 20px; opacity: .75; font-size: 14px; line-height: 1.5; }
+  .gbb-error-box button { padding: 10px 24px; background: var(--gbb-btn); color: var(--gbb-btn-text); border: none; border-radius: var(--gbb-btn-radius); cursor: pointer; font-weight: 600; }
+  .gbb-error-box button:hover { background: var(--gbb-btn-hover); color: var(--gbb-btn-hover-text); }
+  @keyframes gbbPulse { 0%{transform:scale(1)} 50%{transform:scale(1.05)} 100%{transform:scale(1)} }
+
+  /* Responsive */
+  @media (max-width: 1024px) { .gbb-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; } }
+  @media (max-width: 768px) {
+    .gbb { width: 94%; }
+    .gbb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 0; }
+    .gbb-counter { padding: 10px 12px; }
+    .gbb-counter-title { font-size: 15px; margin-bottom: 6px; }
+  }
+  @media (max-width: 600px) {
+    .gbb { width: 100%; padding: 0 12px; }
+    .gbb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .gbb-info { padding: 10px; }
+    .gbb-name { font-size: 14px; }
+    .gbb-variant, .gbb-price { font-size: 12px; }
+    .gbb-add, .gbb-stepper, .gbb-soldout-text { height: 36px; font-size: 13px; }
+    .gbb-stepper button { width: 36px; }
+    .gbb-bottom { margin: 8px -12px 0; border-radius: 0; border-left: 0; border-right: 0; padding: 8px 12px; }
+    .gbb-bottom-info img { width: 44px; height: 44px; }
+    .gbb-bottom-name { font-size: 14px; }
+    .gbb-bottom-right { gap: 10px; }
+    .gbb-total { font-size: 14px; }
+    .gbb-buy { padding: 10px 14px; font-size: 13px; }
+    .gbb-toast { bottom: 84px; }
+  }
+  @media (max-width: 360px) { .gbb-bottom-info img { display: none !important; } }
+</style>
+
+<script>
+(function () {
+  /* ======================================================================
+     Gift Box Builder
+     - Lists products of a collection with image, name, variant and price.
+     - Customer picks exactly N items (N = "pick_count" setting). The same
+       product/variant may be picked more than once.
+     - On BUY NOW, ONE wrapper (service) product is added to the cart with
+       the picked items written into its item-level custom field(s) for
+       THIS line item, then the customer is sent to checkout.
+     Storefront endpoints only (same-origin, customer session) - no admin
+     API / token is needed or exposed.
+
+     Two storefront engines are supported:
+     - New engine (window.zcAdapter present): POST /addtocart as FormData,
+       custom_fields as a JSON string, success = { code: 0 }.
+     - Old engine (window.$X present): /store-user/api/v1/cart/addToCart
+       with the Buy Now cart, as in the original script.
+
+     The wrapper's custom fields must allow customer input on the store
+     (edit_on_store = true), otherwise Zoho rejects them with code 2003.
+     ====================================================================== */
+
+  // Custom fields installed by the Sigma extension. Matched by API name first, then by label.
+  var CF_DISPLAY_API = "cf__in_mwg9qdz_product_details";
+  var CF_DATA_API = "cf__in_mwg9qdz_product_details_data";
+  var CF_DISPLAY_LABEL = "product details";       // label fallback (lowercase)
+  var CF_DATA_LABEL = "product details data";
+  var CART_RETRY_CODES = [-1, 1002, 253916];      // old engine: stale Buy Now cart -> retry once
+  var PLACEHOLDER_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f1f1f1"/>' +
+    '<path d="M30 66l14-18 10 12 7-8 9 14z" fill="#cfcfcf"/><circle cx="62" cy="38" r="6" fill="#cfcfcf"/></svg>');
+
+  function clean(v) {
+    v = (v || "").trim();
+    return v === "[object Object]" ? "" : v;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(s) { return String(s || "").trim().toLowerCase(); }
+  var MIN_PICK = 2, MAX_PICK = 10;
+  var WRAPPER_COLLECTION = "all-products";   // store-wide collection; the wrapper is always taken from here
+  var PER_PAGE = 100;                        // products per collection page request
+  // Accept only real colour values from settings (#hex, rgb()/rgba()/hsl()); anything else = follow the theme.
+  function safeColor(v) {
+    v = clean(v).replace(/\s+/g, "");
+    if (/^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) v = "#" + v;   // "7C5637" -> "#7C5637"
+    if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return v;
+    if (/^(rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\)$/i.test(v)) return v;
+    return "";
+  }
+
+  /* ---------- Cookies ---------- */
+  function getCookie(n) {
+    var m = new RegExp("(?:^|; )" + n + "=([^;]*)").exec(document.cookie);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function setCookie(n, v, days) {
+    var dt = new Date(); dt.setTime(dt.getTime() + days * 864e5);
+    document.cookie = n + "=" + v + ";expires=" + dt.toUTCString() + ";domain=" + document.domain + ";path=/";
+  }
+  function delCookie(n) {
+    document.cookie = n + "=;expires=Thu, 01-Jan-70 00:00:01 GMT;domain=" + document.domain + ";path=/;";
+  }
+
+  /* ---------- Storefront collection JSON ---------- */
+  function fetchCollectionPage(name, page) {
+    var url = window.location.origin + "/collections/" + encodeURIComponent(name) +
+              "?format=json&page=" + page + "&per_page=" + PER_PAGE;
+    return fetch(url, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error("Collection '" + name + "' returned " + r.status);
+      return r.json();
+    });
+  }
+  function extractProducts(json) {
+    return json.products || (json.collection && json.collection.products) ||
+           (json.data && json.data.products) || [];
+  }
+  function totalPages(json) {
+    var c = (json && json.collection) || json || {};
+    return Number(c.page_context && c.page_context.total_pages) || 0;
+  }
+  // Loads every page of a collection. stopWhen(list) ends early once it returns true.
+  function fetchCollection(name, stopWhen) {
+    var all = [];
+    function next(page) {
+      return fetchCollectionPage(name, page).then(function (json) {
+        var list = extractProducts(json);
+        all = all.concat(list);
+        if (stopWhen && stopWhen(list)) return all;
+        var total = totalPages(json);
+        var more = total ? page < total : list.length >= PER_PAGE;
+        return more && page < 50 ? next(page + 1) : all;
+      });
+    }
+    return next(1);
+  }
+
+  /* ---------- Field mapping: adjust ONLY here if the JSON keys differ ---------- */
+  function pid(p) { return String(p.product_id || p.id || ""); }
+  function pname(p) { return p.name || p.title || ""; }
+  function mediaUrl(o) {
+    if (!o) return "";
+    var u = (o.cover_media && o.cover_media.url) || (o.media && o.media[0] && o.media[0].url) ||
+            o.image_url || o.image || (o.images && o.images[0] && (o.images[0].url || o.images[0])) || "";
+    return typeof u === "string" ? u : "";
+  }
+  function pimage(p, v) { return mediaUrl(v) || mediaUrl(p); }
+  function vid(v) { return String(v.variant_id || v.id || ""); }
+  function vlabel(v) {
+    var s = v.name || v.variant_name || "";
+    if (!s && v.options && v.options.length) s = v.options.map(function (o) { return o.value || o; }).join(" / ");
+    if (!s) {
+      s = ["attribute_option_name_first", "attribute_option_name_second", "attribute_option_name_third"]
+        .map(function (k) { return v[k]; }).filter(Boolean).join(" / ");
+    }
+    return String(s).replace(/#[0-9a-fA-F]{3,8}/g, "").replace(/\s+/g, " ").trim();
+  }
+  function vprice(p, v) {
+    return (v && (v.selling_price_formatted || v.price_formatted)) ||
+           p.selling_price_formatted || p.price_formatted ||
+           (v && (v.selling_price || v.price)) || p.selling_price || p.price || "";
+  }
+  function vlabelPrice(p, v) {
+    return (v && (v.label_price_formatted || v.mrp_formatted)) || p.label_price_formatted || p.mrp_formatted || "";
+  }
+  function vstock(v, cap) {
+    if (v.available === false || v.is_available === false) return 0;
+    var s = v.available_stock;
+    return (s === null || s === undefined || s === "") ? cap : Math.min(Number(s), cap);
+  }
+  function customFields(p, v) {
+    return [].concat(p.custom_fields || [], (v && v.custom_fields) || []);
+  }
+  /* --------------------------------------------------------------------------- */
+
+  function GiftBox(root) {
+    // Snapshot of the settings: editing data-* attributes in the browser later has no effect.
+    var d = {};
+    Object.keys(root.dataset).forEach(function (k) { d[k] = root.dataset[k]; });
+    var CFG = {
+      name: clean(d.boxName) || "Gift Box",
+      // 2-10 items. 10 different variants as "variantId:qty, ..." is about
+      // 230 characters, which fits the 255-character single-line data field.
+      count: Math.min(MAX_PICK, Math.max(MIN_PICK, parseInt(clean(d.pickCount), 10) || 3)),
+      pickCollection: clean(d.pickCollection),
+      wrapperName: norm(clean(d.wrapperName)).replace(/\s+/g, " "),
+      wrapperQuery: clean(d.wrapperName),
+      fieldDisplayId: "",
+      fieldDisplayType: "string",
+      fieldDisplayLabel: "Product Details",
+      fieldDisplayEditable: null,   // null = unknown, true/false from wrapper JSON
+      fieldDisplayMax: 255,
+      fieldDataId: "",
+      fieldDataType: "string",
+      fieldDataLabel: "Product Details Data",
+      fieldDataEditable: null,
+      fieldDataMax: 255,
+      fieldsChecked: false,          // true once the wrapper product JSON has been read
+      fieldDisplayFound: false,
+      buyText: "BUY NOW"
+    };
+
+    /* ---------- Colour overrides (blank = follow the theme) ---------- */
+    var colorVars = {};
+    // Each box starts with the default theme colour as its hex code. That default
+    // (or an empty box) follows the store's theme; any other hex code overrides it.
+    function setVar(k, v) { colorVars[k] = v; root.style.setProperty(k, v); }
+    [["Button", "--gbb-o-btn", "#7C5637"], ["ButtonText", "--gbb-o-btn-text", "#FFFFFF"],
+     ["Accent", "--gbb-o-accent", "#7C5637"], ["Hover", "--gbb-o-btn-hover", "#4F3622"],
+     ["HoverText", "--gbb-o-btn-hover-text", "#FFFFFF"], ["Text", "--gbb-o-text", "#000000"]].forEach(function (pair) {
+      var c = safeColor(d["color" + pair[0]]);
+      // The picker may add full opacity ("#7C5637FF"): same colour as "#7C5637".
+      if (c && c.toUpperCase().replace(/^(#[0-9A-F]{6})FF$/, "$1") !== pair[2]) setVar(pair[1], c);
+    });
+    // Own button colour but no hover colour: hover is a slightly darker shade of it.
+    if (colorVars["--gbb-o-btn"] && !colorVars["--gbb-o-btn-hover"]) {
+      setVar("--gbb-o-btn-hover", "color-mix(in srgb, " + colorVars["--gbb-o-btn"] + " 82%, #000)");
+    }
+
+    // Keep text readable: if a text colour is too close to its background
+    // (e.g. light text on a light button), switch it to black or white.
+    function toRgb(v) {
+      var probe = document.createElement("span");
+      probe.style.color = v;
+      root.appendChild(probe);
+      var c = window.getComputedStyle(probe).color;
+      probe.remove();
+      var m = c.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/);
+      if (m) return [m[1] * 255, m[2] * 255, m[3] * 255];
+      m = c.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+      return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+    }
+    function lum(rgb) {
+      var a = rgb.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    }
+    function contrast(a, b) {
+      var l1 = lum(a), l2 = lum(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function cssVar(name) { return window.getComputedStyle(root).getPropertyValue(name).trim(); }
+    function fixPair(fixVar, textVar, bgVar, minRatio, fallbackVar) {
+      root.style.removeProperty(fixVar);
+      delete colorVars[fixVar];
+      var bg = toRgb(cssVar(bgVar)), fg = toRgb(cssVar(textVar));
+      if (!bg || !fg || contrast(fg, bg) >= minRatio) return;
+      var alt = fallbackVar ? toRgb(cssVar(fallbackVar)) : null;
+      var pick = alt && contrast(alt, bg) >= minRatio ? cssVar(fallbackVar)
+        : (contrast([0, 0, 0], bg) >= contrast([255, 255, 255], bg) ? "#111111" : "#FFFFFF");
+      setVar(fixVar, pick);
+    }
+    function fixContrast() {
+      fixPair("--gbb-fix-btn-text", "--gbb-btn-text", "--gbb-btn", 3);
+      fixPair("--gbb-fix-hover-text", "--gbb-btn-hover-text", "--gbb-btn-hover", 3);
+      fixPair("--gbb-fix-accent-text", "--gbb-accent-text", "--gbb-accent", 3);
+      // Outline "Add to box" label sits on the card: use the text colour if the button colour is too light.
+      fixPair("--gbb-fix-outline-text", "--gbb-btn-outline-text", "--gbb-card", 3, "--gbb-text");
+    }
+    fixContrast();
+    // Toast and error popups live on <body>, outside the block: give them the same overrides.
+    function themed(node) {
+      Object.keys(colorVars).forEach(function (k) { node.style.setProperty(k, colorVars[k]); });
+      return node;
+    }
+
+    var el = {};
+    Array.prototype.forEach.call(root.querySelectorAll("[data-el]"), function (n) { el[n.getAttribute("data-el")] = n; });
+
+    var items = [];          // one card per variant
+    var byId = {};           // variantId -> item
+    var selection = {};      // variantId -> qty
+    var wrapperVariantId = null, wrapperProductId = null;
+    var fieldsPending = null;   // promise while the wrapper product JSON (custom fields) is loading
+    var busy = false;
+    var toastEl = null, toastTimer = null;
+
+    el.title.textContent = CFG.name;
+    el["box-name"].textContent = CFG.name;
+    el.buy.textContent = CFG.buyText;
+    el["counter-text"].textContent = "Select any " + CFG.count + " items";
+
+    /* ---------- Keep the sticky counter below a fixed/sticky theme header ---------- */
+    // Theme headers vary (<header>, div#siteHeader, ...), so look for any
+    // fixed/sticky full-width bar pinned to the top. Scanned once, re-scanned on resize.
+    var topBars = [];
+    function scanTopBars() {
+      var vw = window.innerWidth;
+      topBars = Array.prototype.filter.call(document.body.querySelectorAll("*"), function (h) {
+        if (root.contains(h) || h.contains(root)) return false;
+        var pos = window.getComputedStyle(h).position;
+        if (pos !== "fixed" && pos !== "sticky") return false;
+        var r = h.getBoundingClientRect();
+        return r.height > 0 && r.height < 250 && r.width > vw * 0.5 && r.top <= 20;
+      });
+    }
+    function headerBottom() {
+      var bottom = 0;
+      topBars.forEach(function (h) {
+        var r = h.getBoundingClientRect();
+        if (r.height > 0 && r.top <= 20 && r.bottom > 0) bottom = Math.max(bottom, r.bottom);
+      });
+      return Math.round(bottom);
+    }
+    var topQueued = false;
+    function syncTop() {
+      if (topQueued) return;
+      topQueued = true;
+      window.requestAnimationFrame(function () {
+        topQueued = false;
+        root.style.setProperty("--gbb-top", headerBottom() + "px");
+      });
+    }
+    scanTopBars();
+    syncTop();
+    setTimeout(function () { scanTopBars(); syncTop(); }, 1500);   // header scripts may load late
+    window.addEventListener("resize", function () { scanTopBars(); syncTop(); });
+    window.addEventListener("scroll", syncTop, { passive: true });
+
+    function total() {
+      return Object.keys(selection).reduce(function (n, k) { return n + selection[k]; }, 0);
+    }
+
+    /* ---------- Rendering ---------- */
+    function render() {
+      el.grid.innerHTML = items.map(function (it) {
+        var soldout = it.max < 1;
+        return '<div class="gbb-card' + (soldout ? " soldout" : "") + '" data-vid="' + esc(it.variantId) + '">' +
+          '<span class="gbb-badge">0</span>' +
+          '<div class="gbb-img"><img loading="lazy" src="' + esc(it.image || PLACEHOLDER_IMG) + '" alt="' + esc(it.name) + '"></div>' +
+          '<div class="gbb-info">' +
+            (it.url
+              ? '<a class="gbb-name" href="' + esc(it.url) + '" title="' + esc(it.name) + '">' + esc(it.name) + '</a>'
+              : '<div class="gbb-name" title="' + esc(it.name) + '">' + esc(it.name) + '</div>') +
+            '<div class="gbb-variant">' + esc(it.label) + '</div>' +
+            (it.price ? '<div class="gbb-price">' + esc(it.price) + (it.mrp && it.mrp !== it.price ? '<s>' + esc(it.mrp) + '</s>' : "") + '</div>' : "") +
+            (soldout ? '<div class="gbb-actions"><div class="gbb-soldout-text">Out of stock</div></div>' :
+              '<div class="gbb-actions">' +
+                '<button type="button" class="gbb-add" data-act="plus">Add to box</button>' +
+                '<div class="gbb-stepper">' +
+                  '<button type="button" data-act="minus" aria-label="Remove one">&minus;</button>' +
+                  '<span aria-live="polite">0</span>' +
+                  '<button type="button" data-act="plus" aria-label="Add one">+</button>' +
+                '</div>' +
+              '</div>') +
+          '</div></div>';
+      }).join("");
+      update();
+    }
+
+    function update() {
+      var t = total(), full = t >= CFG.count;
+      el.circle.className = "gbb-circle" + (t === CFG.count ? " done" : "");
+      el.circle.innerHTML = t === CFG.count ? "&#10003;" : String(t);
+      el.buy.style.display = t === CFG.count ? "block" : "none";
+      el.picked.textContent = t ? t + " of " + CFG.count + " selected" : "";
+
+      Array.prototype.forEach.call(el.grid.querySelectorAll(".gbb-card"), function (card) {
+        var id = card.getAttribute("data-vid");
+        var it = byId[id], q = selection[id] || 0;
+        card.classList.toggle("selected", q > 0);
+        card.querySelector(".gbb-badge").textContent = "x" + q;
+        var span = card.querySelector(".gbb-stepper span");
+        if (span) span.textContent = q;
+        var minus = card.querySelector('[data-act="minus"]');
+        if (minus) minus.disabled = busy || q < 1;
+        Array.prototype.forEach.call(card.querySelectorAll('[data-act="plus"]'), function (plus) {
+          plus.disabled = busy || full || q >= it.max;
+        });
+      });
+    }
+
+    function toast(msg) {
+      if (toastEl) toastEl.remove();
+      clearTimeout(toastTimer);
+      toastEl = document.createElement("div");
+      toastEl.className = "gbb-toast";
+      toastEl.innerHTML = "<b>&#10003;</b>" + esc(msg);
+      document.body.appendChild(themed(toastEl));
+      var mine = toastEl;
+      toastTimer = setTimeout(function () {
+        mine.style.opacity = "0";
+        setTimeout(function () { mine.remove(); if (toastEl === mine) toastEl = null; }, 250);
+      }, 900);
+    }
+
+    function showError(msg) {
+      var box = document.createElement("div");
+      box.className = "gbb-error";
+      box.innerHTML = '<div class="gbb-error-box"><h3>Error</h3><p>' + esc(msg) + '</p><button type="button">Try Again</button></div>';
+      document.body.appendChild(themed(box));
+      box.addEventListener("click", function (e) {
+        if (e.target === box || e.target.tagName === "BUTTON") box.remove();
+      });
+      setBusy(false);
+    }
+
+    function setBusy(b) {
+      busy = b;
+      el.buy.disabled = b;
+      update();
+    }
+
+    el.grid.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-act]");
+      if (!btn || busy) return;
+      var card = btn.closest(".gbb-card");
+      var id = card && card.getAttribute("data-vid");
+      if (!id || !Object.prototype.hasOwnProperty.call(byId, id)) return;   // edited / unknown card
+      var it = byId[id], cur = selection[id] || 0;
+      if (btn.getAttribute("data-act") === "plus") {
+        if (total() >= CFG.count || cur >= it.max) return;
+        selection[id] = cur + 1;
+        toast(it.name + (it.label ? " (" + it.label + ")" : "") + " added to box");
+      } else {
+        if (cur < 1) return;
+        if (cur === 1) delete selection[id]; else selection[id] = cur - 1;
+      }
+      update();
+    });
+
+    /* ---------- Custom field payload ---------- */
+    // Readable list for the order. Single-line fields are short (255 chars),
+    // so fall back to a compact form, then truncate. The data field below is
+    // the exact record of what was picked.
+    function displayValue(picked) {
+      var max = CFG.fieldDisplayMax || 255;
+      var full = picked.map(function (s) {
+        return s.it.name + (s.it.label ? " - " + s.it.label : "") + " x " + s.qty;
+      }).join(CFG.fieldDisplayType === "multiline" ? "\n" : " | ");
+      if (full.length <= max) return full;
+      var compact = picked.map(function (s) {
+        return s.it.name + (s.it.label ? " (" + s.it.label + ")" : "") + " x" + s.qty;
+      }).join("|");
+      return compact.length <= max ? compact : compact.slice(0, max - 1) + "…";
+    }
+
+    // Every pick must be a variant loaded from the pick collection (never the
+    // wrapper), with a whole quantity within stock, adding up to the box size.
+    function validPicks() {
+      var keys = Object.keys(selection), sum = 0;
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], q = selection[k], it = byId[k];
+        if (!it || !Object.prototype.hasOwnProperty.call(byId, k)) return null;
+        if (!/^\d+$/.test(k) || k === String(wrapperVariantId)) return null;
+        if (typeof q !== "number" || q % 1 !== 0 || q < 1 || q > it.max) return null;
+        sum += q;
+      }
+      return sum === CFG.count ? keys.map(function (k) { return { it: byId[k], qty: selection[k] }; }) : null;
+    }
+
+    // Returns { fields } or { error }.
+    function buildFields() {
+      var picked = validPicks();
+      if (!picked) {
+        selection = {};
+        update();
+        return { error: "Your box selection was not valid. Please pick the items again." };
+      }
+      var fields = [{ customfield_id: CFG.fieldDisplayId, label: CFG.fieldDisplayLabel, data_type: CFG.fieldDisplayType, value: displayValue(picked) }];
+
+      if (CFG.fieldDataId && CFG.fieldDataEditable !== false) {
+        // variantId:qty - the variant ID alone identifies the product variant.
+        // ", " (with a space) lets the theme's cart wrap the value; without
+        // break points the long string stretches the cart column.
+        var data = picked.map(function (s) { return s.it.variantId + ":" + s.qty; }).join(", ");
+        if (data.length > (CFG.fieldDataMax || 255)) {
+          return { error: "Too many different items for one box. Please pick fewer different items." };
+        }
+        fields.push({ customfield_id: CFG.fieldDataId, label: CFG.fieldDataLabel, data_type: CFG.fieldDataType, value: data });
+      }
+      return { fields: fields };
+    }
+
+    /* ---------- New engine: POST /addtocart (FormData) ---------- */
+    function isNewEngine() {
+      return !!(window.zcAdapter && typeof window.zcAdapter.fetch === "function") ||
+             !(window.$X && typeof window.$X.post === "function");
+    }
+
+    // Storefront request with the new engine's security header.
+    function sfFetch(path, opts) {
+      opts = opts || {};
+      if (window.zcAdapter && typeof window.zcAdapter.fetch === "function") return window.zcAdapter.fetch(path, opts);
+      var method = (opts.method || "GET").toUpperCase();
+      var o = { method: method, credentials: "same-origin", body: opts.body };
+      if (method !== "GET") o.headers = { "x-zcsrf-token": "zoscsparam=" + getCookie("zoscscook") };
+      return fetch(window.location.origin + path, o);
+    }
+
+    // Zoho merges a second box into the existing box line (qty 2, only the new
+    // picks kept), so any earlier box must be removed before adding a new one.
+    // Other products in the cart are left alone.
+    function removeExistingBoxes(attempt) {
+      attempt = attempt || 0;
+      return sfFetch("/storefront/api/v1/cart")
+        .then(function (r) { return r.json(); })
+        .then(function (cart) {
+          var lines = (cart && cart.items || []).filter(function (i) {
+            return i.selected_variant && String(i.selected_variant.id) === String(wrapperVariantId);
+          });
+          if (!lines.length || attempt >= 3) return;
+          return sfFetch("/cart/change?variant_id=" + encodeURIComponent(wrapperVariantId) + "&sections=", { method: "DELETE" })
+            .then(function () { return removeExistingBoxes(attempt + 1); });
+        });
+    }
+
+    function addNewEngine(fields, done) {
+      var fd = new FormData();
+      fd.append("variant_id", wrapperVariantId);
+      if (wrapperProductId) fd.append("product_id", wrapperProductId);
+      fd.append("quantity", "1");
+      fd.append("custom_fields", JSON.stringify(fields));
+
+      removeExistingBoxes()
+        .then(function () { return sfFetch("/addtocart", { method: "POST", body: fd }); })
+        .then(function (r) { return r.json().catch(function () { return null; }); })
+        .then(function (json) {
+          if (json && json.code === 0) {
+            window.location.href = window.location.origin + "/checkout";
+          } else {
+            done(json);
+          }
+        })
+        .catch(function () { done(null); });
+    }
+
+    /* ---------- Old engine: Buy Now cart via $X (original script) ---------- */
+    function addOldEngine(fields, isRetry, done) {
+      // Always start a fresh Buy Now cart: reusing it would merge this box
+      // into an earlier, abandoned one.
+      var params = { product_variant_id: wrapperVariantId, quantity: 1, custom_fields: fields };
+      delCookie("zcid_buy_now");
+      var zcid = getCookie("zcid");
+      if (zcid) delCookie("zcid");   // Buy Now must not touch the normal cart
+
+      window.$X.post({
+        url: window.location.origin + "/store-user/api/v1/cart/addToCart",
+        bodyJSON: params,
+        headers: { "X-ZCSRF-TOKEN": "csrfp=" + getCookie("csrfc") },
+        args: { zcid: zcid },
+        handler: function (args) {
+          if (args && args.zcid) setCookie("zcid", args.zcid, 734); else delCookie("zcid");
+          var res = null;
+          try { res = JSON.parse(this.responseText); } catch (e) {}
+          var cd = res && res.cart_details;
+          if (cd && cd.items && cd.cart_id) {
+            setCookie("zcid_buy_now", cd.cart_id, 734);
+            sessionStorage.setItem("isBuyNowCheckout", "true");
+            window.location.href = window.location.origin + "/checkout?checkout_id=" + cd.cart_id;
+          } else if (cd && CART_RETRY_CODES.indexOf(cd.code) > -1 && !isRetry) {
+            delCookie("zcid_buy_now");
+            addOldEngine(fields, true, done);
+          } else {
+            done(cd || res);
+          }
+        }
+      });
+    }
+
+    function checkout() {
+      if (total() !== CFG.count) return;
+      if (fieldsPending) {   // custom fields still loading - wait, then continue
+        setBusy(true);
+        fieldsPending.then(function () { setBusy(false); checkout(); });
+        return;
+      }
+      if (!wrapperVariantId) return showError("Box product not found. Please contact the store.");
+      if (!CFG.fieldDisplayId) return showError("Box custom field is not configured. Please contact the store.");
+      // Zoho silently drops custom fields the wrapper does not have, which would sell a box
+      // with no record of its contents - block checkout instead.
+      if (CFG.fieldsChecked && !CFG.fieldDisplayFound) {
+        if (window.console) console.error("[GiftBox] The wrapper product has no \"" + CFG.fieldDisplayLabel + "\" custom field. Install/enable the extension custom fields.");
+        return showError("This box is not fully set up yet. Please contact the store.");
+      }
+      if (CFG.fieldDisplayEditable === false) {
+        if (window.console) console.error("[GiftBox] Custom field '" + CFG.fieldDisplayLabel + "' (" + CFG.fieldDisplayId +
+          ") does not allow customer input on the store (edit_on_store = false). Enable it in the item custom field settings.");
+        return showError("This box is not fully set up yet. Please contact the store.");
+      }
+      var built = buildFields();
+      if (built.error) return showError(built.error);
+      setBusy(true);
+
+      var onFail = function (res) {
+        if (window.console) console.error("[GiftBox] add to cart failed:", res);
+        if (res && res.code === 2003) {
+          showError("This box is not fully set up yet (custom field does not accept store input). Please contact the store.");
+        } else {
+          showError((res && res.message) || "Could not add the box to the cart. Please try again.");
+        }
+      };
+
+      if (isNewEngine()) addNewEngine(built.fields, onFail);
+      else addOldEngine(built.fields, false, onFail);
+    }
+    el.buy.addEventListener("click", function () { if (!busy) checkout(); });
+
+    /* ---------- Wrapper product ---------- */
+    function pickWrapper(list) {
+      if (!CFG.wrapperName) return null;
+      return list.filter(function (p) { return norm(pname(p)).replace(/\s+/g, " ") === CFG.wrapperName; })[0] || null;
+    }
+
+    // Match the wrapper's custom fields (IDs differ per store): by the Sigma API
+    // name first, then by label.
+    function readFields(list) {
+      function idOf(c) { return String(c.customfield_id || c.field_id || c.id || ""); }
+      function lblOf(c) { return norm(c.label || c.field_name || c.name); }
+      function apiOf(c) { return norm(c.api_name || c.placeholder); }
+      function find(api, label) {
+        return list.filter(function (c) { return apiOf(c) === api; })[0] ||
+               list.filter(function (c) { return lblOf(c) === label; })[0] || null;
+      }
+      function apply(c, key) {
+        CFG["field" + key + "Id"] = idOf(c);
+        if (c.label) CFG["field" + key + "Label"] = c.label;
+        if (c.data_type) CFG["field" + key + "Type"] = c.data_type;
+        if (typeof c.edit_on_store === "boolean") CFG["field" + key + "Editable"] = c.edit_on_store;
+        if (Number(c.max_length) > 0) CFG["field" + key + "Max"] = Number(c.max_length);
+      }
+      if (!list.length) return;
+      var dsp = find(CF_DISPLAY_API, CF_DISPLAY_LABEL);
+      var dat = find(CF_DATA_API, CF_DATA_LABEL);
+      if (dat && dsp && idOf(dat) === idOf(dsp)) dat = null;
+      if (dsp) { apply(dsp, "Display"); CFG.fieldDisplayFound = true; }
+      if (dat) apply(dat, "Data");
+    }
+
+    function applyWrapper(w) {
+      var wv = w.variants && w.variants.length ? w.variants[0] : w;
+      wrapperVariantId = vid(wv);
+      wrapperProductId = pid(w);
+
+      var pr = vprice(w, wv);
+      el.total.textContent = pr ? "Total: " + pr : "";
+      var im = pimage(w, wv);
+      if (im) { el["box-img"].src = im; el["box-img"].style.display = ""; }
+
+      readFields(customFields(w, wv));
+
+      // Collection JSON may not include custom fields - the product JSON does.
+      if (!w.url) return;
+      var url = window.location.origin + w.url + (w.url.indexOf("?") > -1 ? "&" : "?") + "format=json";
+      fieldsPending = fetch(url, { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var p = j.product || j;
+          var pv = p.variants && p.variants.length ? p.variants[0] : null;
+          readFields(customFields(p, pv));
+          CFG.fieldsChecked = true;
+          if (CFG.fieldDisplayEditable === false && window.console) {
+            console.warn("[GiftBox] '" + CFG.fieldDisplayLabel + "' custom field has edit_on_store = false; checkout will be rejected until it allows store input.");
+          }
+        })
+        .catch(function () {})
+        .then(function () { fieldsPending = null; });
+    }
+
+    function toItems(products, wrapper) {
+      var out = [];
+      var wid = wrapper ? pid(wrapper) : null;
+      products.forEach(function (p) {
+        if (wid && pid(p) === wid) return;                 // never list the wrapper itself
+        var vs = p.variants && p.variants.length ? p.variants : [p];
+        var multi = vs.length > 1;
+        vs.forEach(function (v) {
+          var it = {
+            variantId: vid(v), productId: pid(p), name: pname(p),
+            url: /^\/[^\/\\]/.test(String(p.url || "")) ? String(p.url) : "",
+            label: multi ? vlabel(v) : "",
+            image: pimage(p, v),
+            price: String(vprice(p, v)), mrp: String(vlabelPrice(p, v)),
+            max: vstock(v, CFG.count)
+          };
+          if (!it.variantId || byId[it.variantId]) return;
+          byId[it.variantId] = Object.freeze(it);
+          out.push(it);
+        });
+      });
+      return out;
+    }
+
+    /* ---------- Boot ---------- */
+    if (!CFG.pickCollection || !CFG.wrapperName) {
+      el.status.textContent = "Gift Box is not configured. Set the collection and wrapper product name in the theme customizer.";
+      return;
+    }
+
+    // The wrapper is taken from the store-wide "all-products" collection, matched
+    // by the product name set in the theme customizer.
+    function findWrapper() {
+      return fetchCollection(WRAPPER_COLLECTION, function (list) { return !!pickWrapper(list); })
+        .then(pickWrapper)
+        .catch(function (err) {
+          if (window.console) console.error("[GiftBox] could not load '" + WRAPPER_COLLECTION + "'", err);
+          return null;
+        });
+    }
+
+    fetchCollection(CFG.pickCollection).then(function (products) {
+      return findWrapper().then(function (wrapper) { return { products: products, wrapper: wrapper }; });
+    }).then(function (res) {
+      var products = res.products, wrapper = res.wrapper;
+      if (wrapper) applyWrapper(wrapper);
+      else if (window.console) console.warn("[GiftBox] wrapper product '" + CFG.wrapperQuery + "' not found in the '" + WRAPPER_COLLECTION + "' collection. Check the name in the theme customizer matches the product name exactly and that the product is active.");
+
+      items = toItems(products, wrapper);
+      if (!items.length) { el.status.textContent = "No products found in this collection."; return; }
+      el.status.style.display = "none";
+      render();
+    }).catch(function (err) {
+      el.status.textContent = "Could not load products. Please refresh the page.";
+      if (window.console) console.error("[GiftBox]", err);
+    });
+  }
+
+  function init() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-gbb]"), function (root) {
+      if (root.dataset.gbbReady) return;
+      root.dataset.gbbReady = "1";
+      GiftBox(root);
+    });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+
+{% schema %}
+{
+  "name": "Gift Box Builder",
+  "settings": [
+    { "type": "text", "id": "box_name", "label": "Box name" },
+    { "type": "range", "id": "pick_count", "label": "Number of items in the box (same item can be picked more than once)", "min": 2, "max": 10, "step": 1, "default": 3 },
+    { "type": "text", "id": "pick_collection", "label": "Collection URL name to pick products from" },
+    { "type": "text", "id": "wrapper_name", "label": "Wrapper (service) product name - exact name as in Items. It is taken from the all-products collection" },
+    { "type": "color", "id": "gbb_button_color", "label": "Button colour (theme colour #7C5637)", "default": "#7C5637" },
+    { "type": "color", "id": "gbb_button_text_color", "label": "Button text colour (theme colour #FFFFFF)", "default": "#FFFFFF" },
+    { "type": "color", "id": "gbb_button_hover_color", "label": "Button hover colour (theme colour #4F3622)", "default": "#4F3622" },
+    { "type": "color", "id": "gbb_button_hover_text_color", "label": "Button hover text colour (theme colour #FFFFFF)", "default": "#FFFFFF" },
+    { "type": "color", "id": "gbb_highlight_color", "label": "Selected / complete highlight colour (theme colour #7C5637)", "default": "#7C5637" },
+    { "type": "color", "id": "gbb_text_color", "label": "Text colour (theme colour #000000)", "default": "#000000" }
+  ]
+}
+{% endschema %}
