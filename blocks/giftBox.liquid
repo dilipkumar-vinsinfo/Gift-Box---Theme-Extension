@@ -154,6 +154,11 @@
     .gbb-toast { bottom: 84px; }
   }
   @media (max-width: 360px) { .gbb-bottom-info img { display: none !important; } }
+  /* Product page: the box's custom fields are never shown to shoppers. */
+  [data-zc-customfield-container]:has([data-zc-label="Product Details" i]),
+  [data-zc-customfield-container]:has([data-zc-label="Product Details Data" i]),
+  [data-zc-custom-field-id][data-zc-label="Product Details" i],
+  [data-zc-custom-field-id][data-zc-label="Product Details Data" i] { display: none !important; }
 </style>
 
 <script>
@@ -836,10 +841,48 @@
     });
   }
 
+  /* ---------- Product page: hide the box's custom fields ---------- */
+  // When the block is added to the product page template, it shows nothing and
+  // only hides "Product Details" / "Product Details Data" (and the empty
+  // "Custom Fields" heading).
+  var BOX_FIELDS = ["product details", "product details data"];
+  function isProductPage() { return /^\/products\//i.test(window.location.pathname); }
+  function hideBoxFields() {
+    function off(el) { if (el && el.style.display !== "none") el.style.setProperty("display", "none", "important"); }
+    function label(el) { return String(el.getAttribute("data-zc-label") || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-zc-custom-field-id]"), function (i) {
+      if (BOX_FIELDS.indexOf(label(i)) < 0) return;
+      i.setAttribute("data-gbb-hidden", "1");
+      off(i.closest("[data-zc-customfield-container]") || i.parentElement);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-zc-custom-field-main-container]"), function (box) {
+      var f = box.querySelectorAll("[data-zc-custom-field-id]");
+      var left = Array.prototype.some.call(f, function (x) { return !x.hasAttribute("data-gbb-hidden"); });
+      if (f.length && !left) off(box.closest("[data-zc-theme-custom-fields-accordion]") || box);
+    });
+  }
+  var watching = false;
+  function watchBoxFields() {
+    hideBoxFields();
+    if (watching || !document.body) return;
+    watching = true;
+    var queued = false;
+    new MutationObserver(function () {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(function () { queued = false; hideBoxFields(); });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
   function init() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-gbb]"), function (root) {
       if (root.dataset.gbbReady) return;
       root.dataset.gbbReady = "1";
+      if (isProductPage()) {
+        root.style.setProperty("display", "none", "important");
+        watchBoxFields();
+        return;
+      }
       GiftBox(root);
     });
   }
