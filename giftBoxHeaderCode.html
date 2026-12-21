@@ -1,0 +1,111 @@
+<!-- Gift Box: hide the box custom fields on product pages, and the ID field in cart and checkout -->
+<style>
+  [data-zc-customfield-container]:has([data-zc-label="Product Details" i]),
+  [data-zc-customfield-container]:has([data-zc-label="Product Details Data" i]),
+  [data-customfield-container]:has([data-label="Product Details" i]),
+  [data-customfield-container]:has([data-label="Product Details Data" i]) { display: none !important; }
+</style>
+<script>
+(function () {
+  /* ---------- Cart, cart drawer and checkout: hide "Product Details Data" (the IDs) ---------- */
+  // "Product Details" (readable list of items) stays visible.
+  var ID_FIELD = "product details data";
+  function labelKey(s) { return String(s || "").replace(/\s+/g, " ").replace(/[\s:]+$/, "").trim().toLowerCase(); }
+  function labelText(el) {
+    var t = "";
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue;
+    return t;
+  }
+  function hideIdField() {
+    if (!document.body) return;
+    Array.prototype.forEach.call(document.body.querySelectorAll("p, span, div, li, dt, dd, td, th, label, strong, b"), function (el) {
+      if (el.children.length > 3 || labelKey(labelText(el)) !== ID_FIELD) return;
+      // Skip product-page field inputs (handled below) and the gift box itself.
+      if (el.closest("[data-gbb], [data-custom-fields-root], [data-zc-cf-root], [data-zc-customfield-container], [data-customfield-container]")) return;
+      // Label alone in its own element (checkout: <span>Product Details Data : </span><span>ids</span>)
+      // -> hide the line holding label + value. Label and value together (cart: <p>Label<span>: ids</span></p>) -> hide it.
+      var p = el.parentElement;
+      var row = (labelKey(el.textContent) === ID_FIELD && p && p.children.length <= 3 &&
+                 p.querySelectorAll("*").length <= 6) ? p : el;
+      if (row.style.display !== "none") row.style.setProperty("display", "none", "important");
+      if (el.tagName === "DT" && el.nextElementSibling) el.nextElementSibling.style.setProperty("display", "none", "important");
+    });
+  }
+  function watch(fn) {
+    function start() {
+      fn();
+      var queued = false;
+      new MutationObserver(function () {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () { queued = false; fn(); });
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+    else start();
+  }
+  watch(hideIdField);
+
+  /* ---------- Product page: hide both box custom fields ---------- */
+  if (!/^\/products\//i.test(location.pathname)) return;
+  var NAMES = ["product details", "product details data"];
+  // The custom fields area in each theme, outermost first.
+  var ROOTS = "[data-custom-fields-root], [data-zc-cf-root], [id^='custom-fields-descp-'], " +
+              "[data-custom-field-main-container], [data-zc-custom-field-main-container]";
+  // The per-variant wrapper whose children are the field rows.
+  var VARIANT = "[data-variant-custom-fields], [data-zc-variant-custom-fields]";
+  // The whole section, heading included, to hide when no field is left.
+  var SECTION = "expand-options, [data-zc-theme-custom-fields-accordion], [data-custom-fields-root], [data-zc-cf-root]";
+
+  function key(s) { return String(s || "").replace(/\s+/g, " ").trim().toLowerCase(); }
+  function isBox(s) { return NAMES.indexOf(key(s)) > -1; }
+  function ownText(el) {
+    var t = "";
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3) t += n.nodeValue;
+    return t;
+  }
+  function off(el) {
+    if (!el) return;
+    el.setAttribute("data-gbb-hidden", "1");
+    if (el.style.display !== "none") el.style.setProperty("display", "none", "important");
+  }
+  // From a label or input, climb to its field row: the child of the variant wrapper,
+  // else the theme's field container, else the label's parent.
+  function rowOf(el, root) {
+    var c = el;
+    while (c && c !== root) {
+      if (c.parentElement && c.parentElement.matches(VARIANT)) return c;
+      c = c.parentElement;
+    }
+    return el.closest("[data-zc-customfield-container], [data-customfield-container]") || el.parentElement;
+  }
+
+  function hideBoxFields() {
+    var roots = Array.prototype.filter.call(document.querySelectorAll(ROOTS), function (r) {
+      return !r.parentElement || !r.parentElement.closest(ROOTS);   // outermost only
+    });
+    roots.forEach(function (root) {
+      // 1. Inputs named after the fields.
+      Array.prototype.forEach.call(root.querySelectorAll("input, textarea, select"), function (i) {
+        var n = i.getAttribute("data-zc-label") || i.getAttribute("data-label") || i.getAttribute("aria-label");
+        if (isBox(n)) off(rowOf(i, root));
+      });
+      // 2. Labels whose own text is a field name (also read-only display rows).
+      Array.prototype.forEach.call(root.querySelectorAll("*"), function (el) {
+        if (el.children.length > 3 || !isBox(ownText(el))) return;
+        off(rowOf(el, root));
+      });
+      // 3. No other field left: hide the whole section with its heading.
+      var rows = [];
+      Array.prototype.forEach.call(root.querySelectorAll(VARIANT), function (v) {
+        rows = rows.concat(Array.prototype.slice.call(v.children));
+      });
+      if (!rows.length) rows = Array.prototype.slice.call(root.querySelectorAll("[data-zc-customfield-container], [data-customfield-container]"));
+      var left = rows.some(function (r) { return !r.hasAttribute("data-gbb-hidden") && !r.closest("[data-gbb-hidden]"); });
+      if (rows.length && !left) off(root.closest(SECTION) || root);
+    });
+  }
+
+  watch(hideBoxFields);
+})();
+</script>

@@ -1,0 +1,128 @@
+
+/* =====================================================================
+   Gift Box Builder - adjust stock for the items packed inside a gift box
+   ---------------------------------------------------------------------
+   Why: the box itself is a SERVICE product, so Zoho never touches the
+   stock of the shoes the customer picked. This function reads the
+   "Product Details Data" line-item custom field written by the storefront
+   block ("variantId:qty, variantId:qty") and posts one inventory
+   adjustment for the whole order.
+
+   Wiring (in the Sigma extension):
+   1. Connection  : Zoho Commerce, link name "stockdetectioncommerce" (written directly in both invokeurl calls - Deluge does not accept a variable there), scopes
+                    ZohoCommerce.salesorders.READ,
+                    ZohoCommerce.inventoryadjustments.CREATE
+   2. Workflow    : Module Sales Order, trigger "Created" (ONLY on create,
+                    otherwise edits would deduct stock again)
+                    -> action: this custom function   (SIGN = -1)
+   3. Optional    : copy this function as "giftBoxStockRestore" with
+                    SIGN = 1 and trigger it when a sales order is
+                    Cancelled, to put the stock back.
+
+   Arguments provided by the workflow: salesorder (map), organization (map)
+
+   APIs (Zoho Commerce API reference):
+   GET  /store/api/v1/salesorders/{salesorder_id}
+   POST /store/api/v1/inventoryadjustments
+        { reason, adjustment_type:"quantity",
+          line_items:[{ item_id:<variant_id>, quantity_adjusted:"-2" }] }
+   Header X-com-zoho-store-organizationid: <organization id>
+   ===================================================================== */
+// ---- configuration ----------------------------------------------------
+API_BASE = "https://commerce.zoho.in/store/api/v1";
+// .com / .eu / .in / .com.au / .jp - match the store's data center
+DATA_LABEL = "Product Details Data";
+// line-item custom field written by the storefront block
+DATA_API_NAME = "cf_product_details_data";
+REASON = "Gift Box Order";
+// fixed text, so it does not create a new reason per order
+SIGN = -1;
+// -1 = take stock out (order placed), 1 = put back (cancel)
+// -----------------------------------------------------------------------
+orgId = organization.get("organization_id").toString();
+soId = salesorder.get("salesorder_id").toString();
+soNumber = ifnull(salesorder.get("salesorder_number"),soId).toString();
+headers = Map();
+headers.put("X-com-zoho-store-organizationid",orgId);
+// Read the full order: the workflow payload may not include item custom fields.
+resp = invokeurl
+[
+	url :API_BASE + "/salesorders/" + soId
+	type :GET
+	headers:headers
+	connection:"stockdetectioncommerce"
+];
+if(resp.get("code") != 0)
+{
+	info "Gift box: could not read sales order " + soNumber + " -> " + resp;
+	return;
+}
+// variantId -> total quantity across every box in the order
+totals = Map();
+lineItems = ifnull(resp.get("salesorder").get("line_items"),List());
+for each  line in lineItems
+{
+	// The customer may raise the box quantity in the cart: 2 boxes = 2x every item.
+	boxQty = ifnull(line.get("quantity"),1).toDecimal().round(0).toLong();
+	data = "";
+	for each  cf in ifnull(line.get("item_custom_fields"),List())
+	{
+		if(cf.get("label") == DATA_LABEL || cf.get("api_name") == DATA_API_NAME || cf.get("placeholder") == DATA_API_NAME)
+		{
+			data = ifnull(cf.get("value"),"").toString().trim();
+		}
+	}
+	if(data != "")
+	{
+		for each  entry in data.toList(",")
+		{
+			pair = entry.trim();
+			if(pair.contains(":"))
+			{
+				variantId = pair.getPrefix(":").trim();
+				qty = pair.getSuffix(":").trim().toDecimal().round(0).toLong() * boxQty;
+				if(variantId != "" && qty > 0)
+				{
+					totals.put(variantId,ifnull(totals.get(variantId),0) + qty);
+				}
+			}
+		}
+	}
+}
+if(totals.isEmpty())
+{
+	// Not a gift box order - nothing to do.
+	return;
+}
+adjLines = List();
+for each  variantId in totals.keys()
+{
+	li = Map();
+	li.put("item_id",variantId);
+	li.put("quantity_adjusted",(SIGN * totals.get(variantId)).toString());
+	adjLines.add(li);
+}
+body = Map();
+body.put("reason",REASON);
+body.put("adjustment_type","quantity");
+body.put("description","Gift box items for sales order " + soNumber);
+body.put("line_items",adjLines);
+postHeaders = Map();
+postHeaders.put("X-com-zoho-store-organizationid",orgId);
+postHeaders.put("Content-Type","application/json");
+adj = invokeurl
+[
+	url :API_BASE + "/inventoryadjustments"
+	type :POST
+	parameters:body.toString()
+	headers:postHeaders
+	connection:"stockdetectioncommerce"
+];
+if(adj.get("code") != 0)
+{
+	info "Gift box: stock adjustment failed for " + soNumber + " -> " + adj;
+}
+else
+{
+	info "Gift box: adjusted " + adjLines.size() + " variant(s) for " + soNumber;
+}
